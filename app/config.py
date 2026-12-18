@@ -15,7 +15,7 @@ TODAY = os.environ.get("SCENARIO_DATE", "2026-12-18")  # DATA.md: treat "today" 
 
 # OCR, vision and audio run on the laptop (python -m app.ingest). On the server they run only if
 # a file is missing from the cache and the tools are installed.
-ALLOW_EXPENSIVE_PARSING = os.environ.get("ALLOW_EXPENSIVE_PARSING", "1") == "1"
+ALLOW_EXPENSIVE_PARSING = os.environ.get("ALLOW_EXPENSIVE_PARSING", "0" if os.environ.get("VERCEL") else "1") == "1"
 
 DEFAULT_CHAIN = ",".join([
     "https://openrouter.ai/api/v1|nvidia/nemotron-3-ultra-550b-a55b:free|OPENROUTER_API_KEY",
