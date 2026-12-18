@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure Claims Desk Assistant</title>
+<style>
+  :root { --ink:#1c2230; --muted:#5d6676; --line:#dfe3ea; --bg:#f6f7f9; --card:#fff; --accent:#1f5fbf; --warn:#a4511b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label { font-size:13px; color:var(--muted); }
+  select, input, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  textarea { width:100%; min-height:72px; resize:vertical; margin:10px 0; }
+  button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  #mic.listening { background:#c0392b; border-color:#c0392b; }
+  .answer { font-size:17px; white-space:pre-wrap; }
+  .meta { margin-top:12px; font-size:14px; color:var(--muted); }
+  .meta b { color:var(--ink); }
+  .sources { margin:6px 0 0; padding-left:18px; font-size:14px; }
+  .refused { color:var(--warn); font-weight:600; }
+  .status { font-size:13px; color:var(--muted); min-height:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LaneSure Claims Desk Assistant</h1>
+  <p class="sub">Ask out loud or type. The answer is spoken back and its sources shown below. The API is at <a href="/docs">/docs</a>.</p>
+
+  <div class="card">
+    <div class="row">
+      <label for="who">Asking as</label>
+      <select id="who">
+        <option value="ST-003|claims_executive">Claims executive (ST-003)</option>
+        <option value="ST-031|claims_manager">Claims manager (ST-031)</option>
+        <option value="CU-11971|customer">Customer (CU-11971)</option>
+      </select>
+      <label for="lang">Speech</label>
+      <select id="lang">
+        <option value="en-IN">English (India)</option>
+        <option value="hi-IN">Hindi / Hinglish</option>
+      </select>
+    </div>
+    <textarea id="q" placeholder="e.g. Does the Nil Depreciation add-on remove depreciation on tyres?"></textarea>
+    <div class="row">
+      <button id="mic" type="button">🎤 Speak</button>
+      <button id="ask" type="button" class="secondary">Ask</button>
+      <button id="stop" type="button" class="secondary">Stop voice</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card" id="out" hidden>
+    <div class="answer" id="answer"></div>
+    <div class="meta" id="value"></div>
+    <div class="meta"><b>Sources</b><ul class="sources" id="sources"></ul></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let conversation = "voice-" + Math.random().toString(36).slice(2, 10);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+$("who").onchange = () => { conversation = "voice-" + Math.random().toString(36).slice(2, 10); };
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  // Read rupee amounts naturally and skip clause punctuation the voice would spell out.
+  const u = new SpeechSynthesisUtterance(text.replace(/₹/g, "rupees ").replace(/\s*\([^)]*\.(pdf|docx|xlsx|md|csv)[^)]*\)/gi, ""));
+  u.lang = "en-IN";
+  speechSynthesis.speak(u);
+}
+
+async function ask() {
+  const question = $("q").value.trim();
+  if (!question) return;
+  const [id, role] = $("who").value.split("|");
+  $("status").textContent = "Thinking…";
+  $("ask").disabled = true;
+  try {
+    const r = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, user: { id, role }, conversation_id: conversation }),
+    });
+    const d = await r.json();
+    $("out").hidden = false;
+    $("answer").textContent = d.answer || "(no answer)";
+    $("answer").className = "answer" + (d.refused ? " refused" : "");
+    $("value").innerHTML = d.refused ? "<b>Declined</b>" : (d.value != null ? "<b>Value:</b> " : "");
+    if (!d.refused && d.value != null) $("value").append(String(d.value));
+    $("sources").replaceChildren(...(d.sources || []).map(s => { const li = document.createElement("li"); li.textContent = s; return li; }));
+    $("status").textContent = "";
+    speak(d.answer || "");
+  } catch (e) {
+    $("status").textContent = "Could not reach the assistant: " + e;
+  } finally {
+    $("ask").disabled = false;
+  }
+}
+
+$("ask").onclick = ask;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
+$("stop").onclick = () => window.speechSynthesis && speechSynthesis.cancel();
+
+if (!SR) {
+  $("mic").disabled = true;
+  $("mic").title = "Speech input needs Chrome or Edge";
+} else {
+  const rec = new SR();
+  rec.interimResults = true;
+  rec.continuous = false;
+  let listening = false;
+  rec.onresult = e => {
+    $("q").value = Array.from(e.results).map(r => r[0].transcript).join(" ");
+    if (e.results[e.results.length - 1].isFinal) ask();
+  };
+  rec.onstart = () => { listening = true; $("mic").classList.add("listening"); $("mic").textContent = "● Listening…"; $("status").textContent = ""; };
+  rec.onend = () => { listening = false; $("mic").classList.remove("listening"); $("mic").textContent = "🎤 Speak"; };
+  rec.onerror = e => { $("status").textContent = "Microphone: " + e.error; };
+  $("mic").onclick = () => {
+    if (listening) { rec.stop(); return; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    rec.lang = $("lang").value;
+    $("q").value = "";
+    rec.start();
+  };
+}
+</script>
+</body>
+</html>
