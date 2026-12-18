@@ -22,6 +22,25 @@ ASSISTANT = Assistant()
 app = FastAPI(title="LaneSure claims-desk assistant (RAGnarök)")
 
 
+@app.middleware("http")
+async def restore_path(request, call_next):
+    """On Vercel every path is rewritten to the one function (/api/index?__path=/original). Put the original path
+    back so /ask, /docs and / route as they do on a laptop."""
+    scope = request.scope
+    path = scope.get("path", "")
+    if path.startswith("/api/index"):
+        from urllib.parse import parse_qsl, urlencode
+        query = parse_qsl(scope.get("query_string", b"").decode(), keep_blank_values=True)
+        original = next((v for k, v in query if k == "__path"), None)
+        rest = [(k, v) for k, v in query if k != "__path"]
+        new_path = original if original is not None else (path[len("/api/index"):] or "/")
+        new_path = "/" + new_path.lstrip("/")
+        scope["path"] = new_path
+        scope["raw_path"] = new_path.encode()
+        scope["query_string"] = urlencode(rest).encode()
+    return await call_next(request)
+
+
 class User(BaseModel):
     id: str
     role: str
