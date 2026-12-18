@@ -302,7 +302,7 @@ class Assistant:
 
     def _loss_time(self, claim):
         for c in self.claim_index.get(claim, []):
-            for m in re.finditer(r"([^.\n]{0,80}?)(\d{1,2})[:.](\d{2})\s*([ap])\.?m\b", c["text"], re.I):
+            for m in re.finditer(r"([^.]{0,80}?)(\d{1,2})[:.](\d{2})\s*([ap])\.?m\b", c["text"], re.I):
                 ctx = m.group(1).lower()
                 if re.search(r"night|hit|accident|loss|crash|collid|happened|around|about", ctx):
                     h = int(m.group(2)) % 12 + (12 if m.group(4).lower() == "p" else 0)
@@ -372,10 +372,9 @@ class Assistant:
             ctx.append(("database: grievances", json.dumps(griev)))
         for c in self.claim_index.get(claim, []):
             if self.ret.allowed(c, role, include=("unreadable",)):
-                status = " (THIS DOCUMENT CANNOT BE READ)" if c["status"] == "unreadable" else ""
-                ctx.append((f"{c['file']}, {c['locator']}", c["text"][:2500] + status))
+                ctx.append(self.item(c, 2500))
         for c in self.ret.search(q, role, k=4):
-            ctx.append((f"{c['file']}, {c['locator']}", c["text"][:1500]))
+            ctx.append(self.item(c))
         return self.grounded(q, ctx, role)
 
     # ------------------------------------------------------------ garages, labour, photo limit
@@ -440,8 +439,10 @@ class Assistant:
         v = self.rules.version_for(pol["start_date"])
         wfile = self.rules.wordings[v]["file"]
         hits = self.ret.search(q, role, k=6, where=lambda c: c["doc_type"] != "wording" or c["version"] == v)
+        hits += [c for c in self.ret.search(q, role, k=3, where=lambda c: c["doc_type"] == "wording" and c["version"] == v) if c not in hits]
+        hits = self.expand(hits, role)
         ctx = [("database: policies", f"Policy {policy} started on {pol['start_date']}; under clause A2 it is governed by wording {v} ({wfile}) for its whole policy year. Add-ons: {pol['addons'] or 'none'}.")]
-        ctx += [(f"{c['file']}, {c['locator']}", c["text"][:1500]) for c in hits]
+        ctx += [self.item(c) for c in hits]
         return self.grounded(q, ctx, role, fact_note=f"The governing wording is {v}.")
 
     def count_question(self, q, role, uid):
@@ -477,6 +478,62 @@ class Assistant:
             return f"v{m.group(1)}", None
         return None, None
 
+    LABELS = {
+        "wording": "POLICY WORDING {version} - the contract; it governs",
+        "addon_wording": "ADD-ON WORDING - part of the contract; it governs",
+        "manual": "internal Motor Claims Manual - the policy wording prevails over it",
+        "sop": "internal SOP (issued version) - the policy wording prevails over it",
+        "circular": "circular - in force only for its stated period, places and claims",
+        "regional_memo": "regional memo - applies only in its own region",
+        "bulletin": "weekly bulletin - reports changes",
+        "faq": "customer FAQ page - simplified and out of date in places; never overrides the wording",
+        "brochure": "marketing brochure - promises more than the wording; never overrides it",
+        "rate_table": "rate tables", "rate_addendum": "approved rate card addendum",
+        "transcripts": "sample helpline call transcripts - examples, not rules",
+        "claim_file": "document on a claim file", "siu": "SIU case summary - restricted",
+        "approval_emails": "approval emails", "labour_rates": "labour rate card",
+        "garage_register": "network garage register", "grievance_policy": "Grievance Redressal Policy",
+        "surveyor_guidelines": "Surveyor Guidelines",
+    }
+
+    def item(self, c, n=1500):
+        label = self.LABELS.get(c["doc_type"], c["doc_type"]).format(version=c.get("version") or "")
+        flag = " - THIS DOCUMENT CANNOT BE READ" if c["status"] == "unreadable" else ""
+        return (f"{c['file']}, {c['locator']}", f"({label}{flag})\n{c['text'][:n]}")
+
+    def expand(self, hits, role, limit=7):
+        """Follow references in the retrieved text, in the order the ranked hits mention them: sections and
+        definitions they cite, endorsements in the manual's register that amend a retrieved section, and
+        definitions of terms the retrieved manual sections use."""
+        have = {c["id"] for c in hits}
+        manual = {c["locator"]: c for c in self.chunks if c["doc_type"] == "manual" and self.ret.allowed(c, role)}
+        order = []  # (priority, position, chunk)
+        pos = 0
+        for h in hits:
+            if h["doc_type"] == "manual" and h["locator"].startswith("section"):
+                sec = h["locator"].split()[-1]
+                for loc, c in manual.items():  # endorsements amending this section
+                    if loc.startswith("Annexure C, endorsement") and re.search(rf":\s*{re.escape(sec)}\b", c["text"]):
+                        order.append((0, pos, c))
+                        pos += 1
+            for ref in re.findall(r"(?:section|definition|clause|manual|under|see|in)\s+(\d{1,2}\.\d{1,2})\b", h["text"], re.I):
+                c = manual.get(f"section {ref}")
+                if c:
+                    order.append((1, pos, c))
+                    pos += 1
+        manual_text = " ".join(c["text"] for c in hits if c["doc_type"] == "manual")
+        for loc, c in manual.items():
+            m = re.match(r"\d{1,2}\.\d{1,2}\s+([A-Z][\w -]{2,40}?):", c["text"])
+            if m and re.search(rf"\b{re.escape(m.group(1))}\b", manual_text):
+                order.append((2, pos, c))
+                pos += 1
+        out = []
+        for _, _, c in sorted(order, key=lambda t: (t[0], t[1])):
+            if c["id"] not in have:
+                have.add(c["id"])
+                out.append(c)
+        return hits + out[:limit]
+
     def document_question(self, q, role):
         v, d = self.version_cue(q)
         where = None
@@ -490,7 +547,10 @@ class Assistant:
             where = lambda c: c["doc_type"] != "wording" or c["version"] in (cur, prev)
         search_q = self.translate(q)
         hits = self.ret.search(search_q, role, k=8, where=where)
-        ctx = [(f"{c['file']}, {c['locator']}", c["text"][:1500]) for c in hits]
+        top_wording = self.ret.search(search_q, role, k=3, where=lambda c: where(c) and c["doc_type"] in ("wording", "addon_wording"))
+        hits = hits + [c for c in top_wording if c not in hits]
+        hits = self.expand(hits, role)
+        ctx = [self.item(c) for c in hits]
         return self.grounded(q, ctx, role, fact_note=note)
 
     def translate(self, q):

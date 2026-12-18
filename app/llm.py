@@ -32,7 +32,7 @@ def _client(base_url, key_env, timeout=45):
     return OpenAI(base_url=base_url, api_key=key or "missing", timeout=timeout, max_retries=0)
 
 
-def chat(system, user, max_tokens=2500, deadline=40.0, use_cache=True):
+def chat(system, user, max_tokens=2500, deadline=48.0, use_cache=True):
     """Return the first model's text reply, trying each model in turn. None when every model fails."""
     if os.environ.get("LLM_MOCK"):
         return None
@@ -48,7 +48,7 @@ def chat(system, user, max_tokens=2500, deadline=40.0, use_cache=True):
             if left < 5:
                 return None
             try:
-                out = _client(base_url, key_env, timeout=min(left, 30)).chat.completions.create(
+                out = _client(base_url, key_env, timeout=min(left, 25)).chat.completions.create(
                     model=model, max_tokens=max_tokens, temperature=0,
                     extra_body={"reasoning": {"effort": "low", "exclude": True}},
                     messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
@@ -63,19 +63,36 @@ def chat(system, user, max_tokens=2500, deadline=40.0, use_cache=True):
     return None
 
 
-def chat_json(system, user, **kw):
-    """chat() and parse the first JSON object in the reply."""
-    text = chat(system, user, **kw)
-    if not text:
-        return None
-    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M)
+def _parse_json(text):
+    text = re.sub(r"^```(?:json)?|```$", "", (text or "").strip(), flags=re.M)
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         return None
     try:
         return json.loads(m.group(0))
     except json.JSONDecodeError:
-        return None
+        try:
+            return json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+        except json.JSONDecodeError:
+            return None
+
+
+def chat_json(system, user, **kw):
+    """chat() and parse the first JSON object in the reply. A reply that is not JSON is not cached, and is retried once."""
+    start = time.time()
+    budget = kw.pop("deadline", 48.0)
+    for attempt in range(2):
+        left = budget - (time.time() - start)
+        if left < 8:
+            return None
+        text = chat(system, user if attempt == 0 else user + "\n\nReply with ONE valid JSON object only, no other text.",
+                    deadline=left if attempt else min(left, 34.0), **kw)
+        out = _parse_json(text)
+        if out is not None:
+            return out
+        key = hashlib.sha256(f"{system}\n\n{user}".encode()).hexdigest()
+        _CACHE.pop(key, None)
+    return None
 
 
 def vision(png_bytes, prompt, tries=3):

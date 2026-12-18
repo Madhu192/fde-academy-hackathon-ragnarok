@@ -31,9 +31,12 @@ _CACHE = _load_cache()
 
 
 def _save_cache():
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    with open(CACHE_FILE, "w", encoding="utf-8") as f:
-        json.dump(_CACHE, f, ensure_ascii=False, indent=1)
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(_CACHE, f, ensure_ascii=False, indent=1)
+    except OSError:  # read-only disk on the server: keep the cache in memory
+        pass
 
 
 def file_hash(path):
@@ -250,7 +253,7 @@ def split_clauses(text, kind):
                 loc = f"clause {m.group(1)}"
             elif m.group(2):
                 loc = m.group(2)
-            elif m.group(3) and kind in ("manual",):
+            elif m.group(3) and kind in ("manual",) and not cur_loc.startswith("Annexure"):
                 loc = f"section {m.group(3)}"
             elif m.group(4):
                 loc = m.group(4)
@@ -433,6 +436,33 @@ def build_chunks(data_dir=None):
         meta = doc_meta(rel)
         low = name.lower()
         units, method = [], "text"
+        ukey = f"{file_hash(path)}:units:v3"
+        if ukey in _CACHE:  # parsed before (on the laptop): same bytes, same units
+            cached = _CACHE[ukey]
+            units, method = [tuple(u) for u in cached["units"]], cached["method"]
+            if cached.get("status"):
+                meta["status"] = cached["status"]
+        else:
+            units, method, meta = _parse_file(path, name, low, meta)
+            if True:  # delete the ':units:' entries in app/cache/media_text.json to re-parse a file
+                _CACHE[ukey] = {"units": units, "method": method, "status": meta["status"] if meta["status"] in ("unreadable",) else None}
+                _save_cache()
+        if meta["doc_type"] == "circular":
+            full = "\n".join(t for _, t in units)
+            dm = re.search(r"Date:\s*(\d{1,2} \w+ \d{4})", full)
+            if dm:
+                meta["effective_from"] = dm.group(1)
+        for loc, text in units:
+            if not text or not text.strip():
+                continue
+            chunks.append(dict(meta, id=len(chunks), file=name, path=rel, locator=loc, text=text.strip(), method=method))
+    _add_endorsements(chunks)
+    return chunks
+
+
+def _parse_file(path, name, low, meta):
+    units, method = [], "text"
+    if True:
         try:
             if low.endswith(".pdf"):
                 text, method = read_pdf(path)
@@ -467,21 +497,11 @@ def build_chunks(data_dir=None):
                 method = "whisper"
                 units = [("recording transcript", text)] if text else [("recording", f"{name}: recording not transcribed.")]
             else:
-                continue
+                return [], "skipped", meta
         except Exception as e:  # noqa: BLE001 - a damaged file must not stop the service
             units = [("whole file", f"{name}: this file is damaged and cannot be read ({type(e).__name__}).")]
             meta = dict(meta, status="unreadable")
-        if meta["doc_type"] == "circular":
-            full = "\n".join(t for _, t in units)
-            dm = re.search(r"Date:\s*(\d{1,2} \w+ \d{4})", full)
-            if dm:
-                meta["effective_from"] = dm.group(1)
-        for loc, text in units:
-            if not text or not text.strip():
-                continue
-            chunks.append(dict(meta, id=len(chunks), file=name, path=rel, locator=loc, text=text.strip(), method=method))
-    _add_endorsements(chunks)
-    return chunks
+    return units, method, meta
 
 
 def _add_endorsements(chunks):
