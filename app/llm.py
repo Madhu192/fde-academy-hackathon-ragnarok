@@ -93,9 +93,10 @@ def chat(system, user, max_tokens=2500, deadline=48.0, use_cache=True):
             if left < 5:
                 return None
             try:
+                # "reasoning" is OpenRouter's field; other OpenAI-compatible providers (Groq, Gemini) may reject it.
+                extra = {"reasoning": {"effort": "low", "exclude": True}} if "openrouter.ai" in base_url else {}
                 out = _client(base_url, key_env, timeout=min(left, 25)).chat.completions.create(
-                    model=model, max_tokens=max_tokens, temperature=0,
-                    extra_body={"reasoning": {"effort": "low", "exclude": True}},
+                    model=model, max_tokens=max_tokens, temperature=0, extra_body=extra,
                     messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
                 text = (out.choices[0].message.content or "").strip()
                 if text:

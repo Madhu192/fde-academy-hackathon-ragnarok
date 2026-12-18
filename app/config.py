@@ -22,6 +22,10 @@ DEFAULT_CHAIN = ",".join([
     "https://openrouter.ai/api/v1|nvidia/nemotron-3.5-super-vl:free|OPENROUTER_API_KEY",
     "https://openrouter.ai/api/v1|z-ai/glm-5.3:free|OPENROUTER_API_KEY",
     "https://openrouter.ai/api/v1|google/gemma-4-31b-it:free|OPENROUTER_API_KEY",
+    # Independent free quotas, used when OpenRouter's daily free cap is spent. Skipped while the key is empty.
+    "https://api.groq.com/openai/v1|openai/gpt-oss-120b|GROQ_API_KEY",
+    "https://api.groq.com/openai/v1|llama-3.3-70b-versatile|GROQ_API_KEY",
+    "https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.5-flash|GEMINI_API_KEY",
 ])
 LLM_CHAIN = [m.split("|") for m in os.environ.get("LLM_CHAIN", DEFAULT_CHAIN).split(",") if m.count("|") == 2]
 VISION_MODELS = os.environ.get("VISION_MODELS", "nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free").split(",")

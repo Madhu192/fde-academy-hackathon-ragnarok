@@ -1,7 +1,7 @@
-"""Retrieval recall@k on our own reworded questions (eval/our_questions.jsonl), for several retrieval settings.
+"""Retrieval recall@1/@5/@8 on our own reworded questions (eval/our_questions.jsonl), for several retrieval settings.
 
 A question counts as a hit when one of its expected (file, locator) pairs is among the top-k chunks.
-Run from the repository folder:  python eval/recall.py
+Run from the repository folder:  python eval/recall.py   (EMBED_BACKEND=fastembed for the local model)
 """
 import json
 import os
@@ -58,17 +58,27 @@ def hybrid_expand(q, k, filtered):
 SETTINGS = [
     ("BM25 only, no metadata filter", bm25_only, False),
     ("BM25 only + metadata filter", bm25_only, True),
-    ("Dense only (bge-small) + filter", dense_only, True),
+    ("Dense only + filter", dense_only, True),
     ("Hybrid RRF + filter", hybrid, True),
     ("Hybrid RRF + filter + cross-reference expansion", hybrid_expand, True),
 ]
 
 if __name__ == "__main__":
-    rows = []
-    for k in (5, 8):
+    import collections
+    backend = os.environ.get("EMBED_BACKEND", "openrouter")
+    rows, kinds = [], collections.defaultdict(lambda: [0, 0])
+    for k in (1, 5, 8):
         for name, fn, filt in SETTINGS:
             hits = [hit(fn(q["question"], k, filt), q["expect"]) for q in QS]
             missed = [q["id"] for q, h in zip(QS, hits) if not h]
-            rows.append((k, name, sum(hits), len(QS), missed))
-            print(f"[{os.environ.get('EMBED_BACKEND', 'openrouter')}] recall@{k}  {name:50s} {sum(hits)}/{len(QS)} = {sum(hits) / len(QS):.0%}  missed: {' '.join(missed)}")
-    json.dump(rows, open(os.path.join(os.path.dirname(__file__), "recall_results.json"), "w"), indent=1)
+            rows.append({"k": k, "setting": name, "hits": sum(hits), "n": len(QS), "missed": missed})
+            print(f"[{backend}] recall@{k}  {name:50s} {sum(hits)}/{len(QS)} = {sum(hits) / len(QS):.0%}  missed: {' '.join(missed)}")
+            if k == 5 and fn is hybrid and filt:
+                for q, h in zip(QS, hits):
+                    kinds[q.get("kind", "text PDF")][0] += h
+                    kinds[q.get("kind", "text PDF")][1] += 1
+    print("\nrecall@5 by source kind (hybrid + filter):")
+    for kind, (h, n) in sorted(kinds.items()):
+        print(f"  {kind:22s} {h}/{n}")
+    json.dump({"backend": backend, "rows": rows, "by_kind_hybrid_at5": kinds},
+              open(os.path.join(os.path.dirname(__file__), f"recall_results_{backend}.json"), "w"), indent=1)

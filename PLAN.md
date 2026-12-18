@@ -1,6 +1,7 @@
 # RAGnarök — Implementation Plan (for approval)
 
-**Status:** v2 · updated 18 Dec, 23:40 with your answers to §16 · needs your sign-off before any code is written.
+**Status:** v3 · approved 18 Dec, 23:50 · implementation under way.
+**What changed in v3:** OpenRouter key has bought credit → 1,000 free calls/day, so **no Groq or Gemini keys**; local `faster-whisper` for audio, local `fastembed` for vectors; server parses any file the cache doesn't cover (hidden test may change `DATA_DIR`).
 **What changed in v2:** solo build · OpenRouter key (plus a request for two more free keys) · **Vercel instead of Cloud Run** (§18) · OCR runs once on the laptop, never on the server · Ollama made optional · schedule moved to start at 23:40.
 **Window:** 9 PM, 18 Dec 2026 → 9 AM, 19 Dec 2026 (12 hours).
 **Submission at 9 AM:** public GitHub repo + live URL + 8–10 min video + filled-in docs.
@@ -84,8 +85,8 @@ data/documents/** ─► parsers ─► chunker ─► metadata enricher ─► 
 | Area | Choice | Why |
 |---|---|---|
 | Runtime | Python 3.12 + FastAPI + uvicorn | Starter uses it; keep contract intact |
-| LLMs | OpenRouter `:free` models (key in hand) → Groq `gpt-oss-120b` → Gemini Flash (both free, keys requested in §16) | OpenRouter alone allows only 50 calls a day; one scorer run needs 100–200 |
-| Embeddings | Document vectors built once on the laptop; query vectors from the Gemini embedding API (free). Fallback: BM25 only | PyTorch is too big for a Vercel function (§18) |
+| LLMs | **OpenRouter only, `:free` model IDs only** (2–3 free models in the fallback chain) | Account has bought credit → 1,000 free calls/day. Never a paid model: brief rule 2 (free tiers only) |
+| Embeddings | `fastembed` (ONNX, BGE-small) on laptop and server: same model both sides, no PyTorch | Small enough for a Vercel function (§18); no API quota |
 | Vector store | **In-memory numpy + pickle** (or `sqlite-vec` if time) | Keep it dumb; ~100 files fit easily |
 | Keyword index | `rank_bm25` | Already in starter |
 | Fusion | Reciprocal Rank Fusion (RRF), k=60 | Simple, effective |
@@ -95,8 +96,8 @@ data/documents/** ─► parsers ─► chunker ─► metadata enricher ─► 
 | DOCX | `python-docx`; raw XML read for `25_*_under_review.docx` to see tracked changes but return only issued text | Needed for E10 |
 | XLSX | `openpyxl` with `data_only=True` where possible; for formula-only sheets use `formulas` package or precompute via LibreOffice headless once at build time | Needed for E11, 06 Rate Tables |
 | CSV | `pandas` with encoding detection via `chardet` | `24_IT_Service_Desk` is not UTF-8 |
-| Images | Vision model (Gemini Flash via OpenRouter) + Tesseract fallback | E6 rates, E2 handwritten, 28 chat |
-| Audio | **Groq Whisper** API, once at ingestion; `faster-whisper` local fallback | E5, 19 recording. Transcript cached |
+| Images | Free vision model via OpenRouter (`:free`) + Tesseract fallback | E6 rates, E2 handwritten, 28 chat |
+| Audio | `faster-whisper` locally, once at ingestion | E5, 19 recording. Transcript cached; no Groq key needed |
 | Protected PDF | `pypdf` with `cryptography`; try common passwords if a hint exists; else mark unreadable | E7 SIU |
 | DB | SQLite opened read-only (`mode=ro`), only SELECT allowed, `sqlglot` to parse | Safety |
 | Deploy | **Vercel** Python function (FastAPI), deployed by you (§18). Kit `Dockerfile` kept working as a backup route | Brief allows Vercel; no card or billing needed |
@@ -274,7 +275,8 @@ Keep the URL running until **11 AM**.
 | Risk | Mitigation |
 |---|---|
 | Free LLM rate-limits at 3 AM | 3-provider chain + one unused for the morning scorer run; cache by prompt hash; deterministic code paths (SQL, payable, garages) make no LLM call |
-| OpenRouter-only = 50 calls/day | Add free Groq + Gemini keys (§16 Q3). If still short: install Ollama for bulk scoring runs (§16 Q5) |
+| OpenRouter free quota (1,000/day, 20/min) | Cache answers by prompt hash; deterministic paths skip the LLM; scorer runs throttled under 20/min. Counter resets 05:30 IST |
+| Hidden test uses a changed data folder | Cache keyed by file hash; uncached files parsed at startup; nothing hard-coded to file names beyond doc-type rules |
 | Vercel function too large or slow | Lean runtime (no PyTorch/Tesseract), artifacts precomputed; first deploy at 03:00 to find out early. Backup: kit `Dockerfile` on Hugging Face Spaces or Render (§18) |
 | Vision model quota burn on OCR | OCR once at ingestion, cache by file hash in `app/cache/` |
 | Wordings v3/v4/v5 differ subtly | Hand-code rate tables from `06_Rate_Tables.xlsx` and cross-check with PRIMER example (₹35,970) before anything else |
@@ -303,9 +305,9 @@ Keep the URL running until **11 AM**.
 |---|---|---|---|
 | 1 | Team | **Solo.** I write the code; you review at each gate, run the steps that need your accounts, and record the video. | `TEAM.md` lists one person. |
 | 2 | GitHub | You have an account. Steps in §19. | Gate A happens now. |
-| 3 | LLM keys | **OpenRouter key in hand.** Please also create a **Groq** key (Whisper for the audio file + 100 calls/day per model) and a **Google AI Studio (Gemini)** key (embeddings + vision + more calls). Both free, no card, about 5 minutes each. | Without them we have 50 calls a day and no audio transcription. |
+| 3 | LLM keys | **OpenRouter key with bought credit** → 1,000 free calls/day. Only `:free` models are used, so the credit is never spent. | One key is enough. |
 | 4 | Hosting | **Vercel** (allowed by START_HERE.md). You deploy; steps in §18. | Server must stay lean: heavy work moves to the laptop (§18). |
-| 5 | Ollama | **Skip for now.** Explained below. Install only if we run out of free quota by ~03:00. | Saves a ~5 GB download. |
+| 5 | Ollama | **Skipped.** 1,000 calls/day covers practice runs. Explained below. | Saves a ~5 GB download. |
 | 6 | OCR path | **Tesseract first, vision model only for handwriting/images**, run once on the laptop. Explained below. | `brew install tesseract` during setup. |
 | 7 | Voice D9 | OK: small demo page, shown only in the video. | 15 minutes in the 07:30 block. |
 | 8 | Target | 70–85 points out of 114. Explained below. | No change. |
@@ -313,12 +315,12 @@ Keep the URL running until **11 AM**.
 | 10 | Keys | You paste keys into `app/.env` and into Vercel yourself. | I check `.gitignore` before every push. |
 
 ### Q5: what Ollama is for
-Ollama runs a small AI model **on your own Mac**, so calls to it are free and unlimited. Its only job here would be the **practice runs**: every time we run `tools/score.py` against our laptop build, it asks all 45 questions, which can take 100–200 model calls. With only OpenRouter's 50 a day, two practice runs would use up the whole day's quota and leave nothing for the judges. Ollama would absorb those practice runs. If you add the Groq and Gemini keys, we have several hundred calls a day and probably don't need it. Costs: ~5 GB download, and slower answers than the cloud models.
+Ollama runs a small AI model **on your own Mac**, so calls to it are free and unlimited. Its only job here would be the **practice runs**: every time we run `tools/score.py` against our laptop build, it asks all 45 questions, which can take 100–200 model calls. With only OpenRouter's 50 a day, two practice runs would use up the whole day's quota and leave nothing for the judges. Ollama would absorb those practice runs. Your OpenRouter account has bought credit, so it gets 1,000 calls a day and we don't need Ollama. Costs: ~5 GB download, and slower answers than the cloud models.
 
 ### Q6: what "OCR path" means
 Some files are **pictures of text**, not text: the scanned circulars in `10_Circulars/`, the photographed handwritten surveyor note (`17_`), the scanned customer letter (`18_`), the faxes (`27_`) and the chat screenshot (`28_`). A normal PDF reader gets **nothing** out of them, so the assistant can't search them and would miss scenarios D8, E2, E3, E4, E8 and E9. **OCR** (optical character recognition) turns the picture back into text. Two ways to do it:
 
-| | Tesseract | Vision AI model (Gemini / OpenRouter) |
+| | Tesseract | Vision AI model (free model on OpenRouter) |
 |---|---|---|
 | What it is | Free program that runs on your Mac | Send the image to an AI model and ask it to read it |
 | Good at | Clean printed scans, faxes | Handwriting, tables in photos, screenshots |
@@ -331,7 +333,7 @@ The scorer has **114 points** in total. "70–85" is the score I'm aiming for: a
 
 ### Still needed from you
 - [ ] **Now:** your GitHub username, and create the empty public repo (§19).
-- [ ] During setup: Groq key and Gemini key (or tell me to go OpenRouter-only + Ollama).
+- [ ] Paste your OpenRouter key into `app/.env` (I create the file from the template).
 - [ ] During setup: a Vercel account (sign in with GitHub at vercel.com, Hobby plan, free).
 
 ---
@@ -369,8 +371,8 @@ If something slips, we drop scope at that gate, not later.
 
 | On your Mac, once (`python -m app.ingest`) | On Vercel, per question |
 |---|---|
-| Parse all 100 files, OCR scans, vision for handwriting, Whisper for audio | Load the saved chunks and indexes |
-| Chunk + tag metadata, build BM25, embed every chunk | BM25 + embedding search (query embedded via Gemini API) |
+| Parse all 100 files, OCR scans, vision for handwriting, Whisper for audio | Load the saved chunks and indexes; **parse any file whose hash isn't in the cache** (the judges' hidden test may point `DATA_DIR` at a changed folder) |
+| Chunk + tag metadata, build BM25, embed every chunk | BM25 + embedding search (query embedded with `fastembed`) |
 | Save everything to `app/cache/` and commit it | SQL, payable engine, garage timeline, LLM answer writer |
 
 **Files I'll add:** `api/index.py` (imports the FastAPI app), `vercel.json` (sends every path to it), a lean root `requirements.txt` for the server, and `requirements-ingest.txt` for the laptop-only tools.
@@ -379,7 +381,7 @@ If something slips, we drop scope at that gate, not later.
 1. Go to **vercel.com** → *Sign up* → *Continue with GitHub* → Hobby (free).
 2. *Add New… → Project* → import `fde-academy-hackathon-ragnarok` from your GitHub.
 3. Framework preset: **Other**. Root directory: leave as `./`. Don't change build settings.
-4. *Environment Variables*: add `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY` (values from your `app/.env`).
+4. *Environment Variables*: add `OPENROUTER_API_KEY` and `LLM_CHAIN` (values from your `app/.env`).
 5. Click **Deploy**. When it finishes, copy the URL (like `https://fde-academy-hackathon-ragnarok.vercel.app`).
 6. Check `YOUR-URL/docs` opens, then send me the URL: I'll run `tools/score.py` against it and add it to the README.
 7. After that, every `git push` to `main` redeploys automatically.

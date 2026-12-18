@@ -506,7 +506,8 @@ class Assistant:
     def expand(self, hits, role, limit=7):
         """Follow references in the retrieved text, in the order the ranked hits mention them: sections and
         definitions they cite, endorsements in the manual's register that amend a retrieved section, and
-        definitions of terms the retrieved manual sections use."""
+        definitions of terms the retrieved manual sections use. A circular or memo is read whole: its scope
+        and its rule often sit in different paragraphs."""
         have = {c["id"] for c in hits}
         manual = {c["locator"]: c for c in self.chunks if c["doc_type"] == "manual" and self.ret.allowed(c, role)}
         order = []  # (priority, position, chunk)
@@ -523,6 +524,12 @@ class Assistant:
                 if c:
                     order.append((1, pos, c))
                     pos += 1
+        for h in hits:  # the other paragraphs of a retrieved circular or memo, highest priority
+            if h["doc_type"] in ("circular", "memo", "regional_memo") and h["locator"].startswith("paragraph"):
+                for c in self.chunks:
+                    if c["file"] == h["file"] and c["id"] != h["id"] and self.ret.allowed(c, role):
+                        order.append((-1, pos, c))
+                        pos += 1
         manual_text = " ".join(c["text"] for c in hits if c["doc_type"] == "manual")
         for loc, c in manual.items():
             m = re.match(r"\d{1,2}\.\d{1,2}\s+([A-Z][\w -]{2,40}?):", c["text"])

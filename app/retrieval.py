@@ -31,6 +31,8 @@ SYNONYMS = {
 
 
 def tokens(text):
+    # OCR breaks reference numbers across lines ("CL-\n26-0001886"); rejoin them so the number is one token.
+    text = re.sub(r"\b([A-Z]{2,4}-)\s+(\d)", r"\1\2", text)
     toks = [t for t in re.findall(r"[a-z0-9]+(?:[-./][a-z0-9]+)*", text.lower()) if t not in STOP]
     out = []
     for t in toks:

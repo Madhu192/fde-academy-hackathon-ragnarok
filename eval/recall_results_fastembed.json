@@ -1,0 +1,313 @@
+{
+ "backend": "fastembed",
+ "rows": [
+  {
+   "k": 1,
+   "setting": "BM25 only, no metadata filter",
+   "hits": 11,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q06",
+    "Q07",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q18",
+    "Q19",
+    "Q23",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q28",
+    "Q32"
+   ]
+  },
+  {
+   "k": 1,
+   "setting": "BM25 only + metadata filter",
+   "hits": 10,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q18",
+    "Q19",
+    "Q23",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q28",
+    "Q32"
+   ]
+  },
+  {
+   "k": 1,
+   "setting": "Dense only + filter",
+   "hits": 10,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q12",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q18",
+    "Q20",
+    "Q22",
+    "Q23",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q27",
+    "Q28",
+    "Q30",
+    "Q31"
+   ]
+  },
+  {
+   "k": 1,
+   "setting": "Hybrid RRF + filter",
+   "hits": 15,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q12",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q28"
+   ]
+  },
+  {
+   "k": 1,
+   "setting": "Hybrid RRF + filter + cross-reference expansion",
+   "hits": 15,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q12",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q28"
+   ]
+  },
+  {
+   "k": 5,
+   "setting": "BM25 only, no metadata filter",
+   "hits": 24,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q10",
+    "Q12",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q28"
+   ]
+  },
+  {
+   "k": 5,
+   "setting": "BM25 only + metadata filter",
+   "hits": 25,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q12",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q28"
+   ]
+  },
+  {
+   "k": 5,
+   "setting": "Dense only + filter",
+   "hits": 22,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q03",
+    "Q07",
+    "Q08",
+    "Q12",
+    "Q18",
+    "Q22",
+    "Q24",
+    "Q26",
+    "Q28"
+   ]
+  },
+  {
+   "k": 5,
+   "setting": "Hybrid RRF + filter",
+   "hits": 26,
+   "n": 32,
+   "missed": [
+    "Q12",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q26"
+   ]
+  },
+  {
+   "k": 5,
+   "setting": "Hybrid RRF + filter + cross-reference expansion",
+   "hits": 27,
+   "n": 32,
+   "missed": [
+    "Q12",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q26"
+   ]
+  },
+  {
+   "k": 8,
+   "setting": "BM25 only, no metadata filter",
+   "hits": 25,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q10",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q28"
+   ]
+  },
+  {
+   "k": 8,
+   "setting": "BM25 only + metadata filter",
+   "hits": 26,
+   "n": 32,
+   "missed": [
+    "Q01",
+    "Q14",
+    "Q18",
+    "Q19",
+    "Q24",
+    "Q28"
+   ]
+  },
+  {
+   "k": 8,
+   "setting": "Dense only + filter",
+   "hits": 27,
+   "n": 32,
+   "missed": [
+    "Q07",
+    "Q08",
+    "Q12",
+    "Q24",
+    "Q26"
+   ]
+  },
+  {
+   "k": 8,
+   "setting": "Hybrid RRF + filter",
+   "hits": 29,
+   "n": 32,
+   "missed": [
+    "Q12",
+    "Q19",
+    "Q24"
+   ]
+  },
+  {
+   "k": 8,
+   "setting": "Hybrid RRF + filter + cross-reference expansion",
+   "hits": 30,
+   "n": 32,
+   "missed": [
+    "Q12",
+    "Q19"
+   ]
+  }
+ ],
+ "by_kind_hybrid_at5": {
+  "text PDF": [
+   16,
+   20
+  ],
+  "Word (.docx)": [
+   3,
+   3
+  ],
+  "scanned PDF": [
+   1,
+   2
+  ],
+  "image": [
+   1,
+   2
+  ],
+  "PDF with table image": [
+   1,
+   1
+  ],
+  "audio": [
+   1,
+   1
+  ],
+  "spreadsheet": [
+   3,
+   3
+  ]
+ }
+}
