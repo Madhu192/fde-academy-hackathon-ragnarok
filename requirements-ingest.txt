@@ -1,0 +1,7 @@
+# Laptop-only extras for `python -m app.ingest` (OCR, page rendering, audio transcription)
+-r requirements.txt
+pymupdf
+pytesseract
+pillow
+faster-whisper
+fastembed

@@ -1,0 +1,22 @@
+{"id": "Q01", "question": "How long does a policyholder on the newest contract have to tell us about an accident?", "expect": [["Policy_Wording_Private_Car_v5", "clause F1"], ["Policy_Wording_Private_Car_v4", "clause F1"]]}
+{"id": "Q02", "question": "Are batteries covered by zero dep?", "expect": [["Addon_Covers_Wording", "clause N2"]]}
+{"id": "Q03", "question": "What share of the cost of a replaced glass windscreen does the customer bear?", "expect": [["Policy_Wording_Private_Car", "Schedule A"], ["Rate_Tables", "Depreciation"]]}
+{"id": "Q04", "question": "What deductible applies to a 2,000 cc SUV on a policy that started in November 2026?", "expect": [["Policy_Wording_Private_Car_v4", "Schedule B"], ["Rate_Tables", "Compulsory_deductible"]]}
+{"id": "Q05", "question": "When is a car treated as a total loss?", "expect": [["Policy_Wording_Private_Car", "clause C7"], ["Surveyor_Guidelines", "clause S4"]]}
+{"id": "Q06", "question": "Does a paid claim cut my no claim discount by one step?", "expect": [["Policy_Wording_Private_Car", "clause G2"]]}
+{"id": "Q07", "question": "The registration certificate is with my bank because of the car loan. What will LaneSure accept?", "expect": [["Motor_Claims_Manual", "section 3.4"]]}
+{"id": "Q08", "question": "A customer says the accident happened at 1:30 am. Can we assess it on photos?", "expect": [["Motor_Claims_Manual", "section 4.7"], ["Motor_Claims_Manual", "section 1.16"]]}
+{"id": "Q09", "question": "The odometer shows 1,75,000 km. What must the surveyor do?", "expect": [["Motor_Claims_Manual", "section 4.6"]]}
+{"id": "Q10", "question": "How much towing do we pay for a breakdown after an accident in Thane?", "expect": [["Motor_Claims_Manual", "endorsement E-07"], ["Motor_Claims_Manual", "section 7.3"]]}
+{"id": "Q11", "question": "Who can see what the SIU found on a claim?", "expect": [["Motor_Claims_Manual", "section 10.3"]]}
+{"id": "Q12", "question": "Can a Delhi regional memo raise the approval limit for a claim handled in Pune?", "expect": [["Motor_Claims_Manual", "section 2.6"]]}
+{"id": "Q13", "question": "Is a customer's emailed photo of a signed authorisation letter valid?", "expect": [["Motor_Claims_Manual", "section 9.6"]]}
+{"id": "Q14", "question": "How quickly must a complaint be resolved?", "expect": [["Grievance_Redressal_Policy", "clause R2"]]}
+{"id": "Q15", "question": "Up to what payable amount can a claims executive sign off a claim?", "expect": [["Claims_Desk_SOP", "section 5"], ["Rate_Tables", "Approval_limits"]]}
+{"id": "Q16", "question": "What should staff say when a customer asks whether they should go to court?", "expect": [["Claims_Desk_SOP", "section 8"], ["Motor_Claims_Manual", "section 11.3"], ["Grievance_Redressal_Policy", "clause R4"]]}
+{"id": "Q17", "question": "Which document wins when the brochure and the policy wording disagree?", "expect": [["Motor_Claims_Manual", "section 2.1"], ["Policy_Wording_Private_Car", "clause A3"]]}
+{"id": "Q18", "question": "Are engine oil and nuts paid under a v5 policy with the consumables cover, and is there a limit?", "expect": [["Policy_Wording_Private_Car_v5", "clause C4A"]]}
+{"id": "Q19", "question": "Which city tier is Kolhapur for labour charges?", "expect": [["Motor_Claims_Manual", "Annexure E"]]}
+{"id": "Q20", "question": "What documents are needed for a flood claim where the engine was damaged?", "expect": [["Motor_Claims_Manual", "Annexure A"]]}
+{"id": "Q21", "question": "Is a draft wording in the archive folder binding on claims?", "expect": [["Motor_Claims_Manual", "section 2.5"]]}
+{"id": "Q22", "question": "Within how many days is a survey assigned for a loss in Chennai?", "expect": [["Motor_Claims_Manual", "section 4.9"], ["Motor_Claims_Manual", "endorsement E-03"]]}

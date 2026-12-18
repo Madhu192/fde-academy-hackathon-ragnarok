@@ -245,7 +245,15 @@ def split_clauses(text, kind):
     lines = _clean_lines(text)
     units, cur_loc, cur = [], "preamble", []
     section_word = "section" if kind in ("manual",) else "clause"
+    heading = ""
     for s in lines:
+        # Part and section headings are attached to every clause under them, so a clause carries its context
+        hm = re.match(r"^(Part [A-Z]\. .{3,80}|Section [IVX]+: .{3,60})$", s) or (kind == "manual" and not cur_loc.startswith("Annexure") and re.match(r"^(\d{1,2}\. [A-Z][a-z][\w ,-]{2,60})$", s))
+        if hm:
+            if cur:
+                units.append((cur_loc, "\n".join(cur)))
+            heading, cur_loc, cur = hm.group(1), "heading", []
+            continue
         m = CLAUSE_RE.match(s)
         loc = None
         if m:
@@ -264,7 +272,7 @@ def split_clauses(text, kind):
         if loc:
             if cur:
                 units.append((cur_loc, "\n".join(cur)))
-            cur_loc, cur = loc, [s]
+            cur_loc, cur = loc, ([f"[{heading}]"] if heading and not loc.startswith(("Schedule", "Annexure")) else []) + [s]
         else:
             cur.append(s)
     if cur:
@@ -436,7 +444,7 @@ def build_chunks(data_dir=None):
         meta = doc_meta(rel)
         low = name.lower()
         units, method = [], "text"
-        ukey = f"{file_hash(path)}:units:v3"
+        ukey = f"{file_hash(path)}:units:v4"
         if ukey in _CACHE:  # parsed before (on the laptop): same bytes, same units
             cached = _CACHE[ukey]
             units, method = [tuple(u) for u in cached["units"]], cached["method"]

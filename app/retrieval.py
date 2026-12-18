@@ -11,7 +11,8 @@ import re
 import numpy as np
 from rank_bm25 import BM25Okapi
 
-EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+EMBED_BACKEND = os.environ.get("EMBED_BACKEND", "openrouter")  # "openrouter" (free API, nothing to bundle) or "fastembed" (local ONNX)
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b:free" if EMBED_BACKEND == "openrouter" else "BAAI/bge-small-en-v1.5")
 _VEC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache")
 
 STOP = set("the a an of to in on for and or is are be by with what how much many does do i my me it this that at as from under".split())
@@ -23,6 +24,9 @@ SYNONYMS = {
     "hauled": "towing", "report": "intimate intimation", "reported": "intimated", "inform": "intimate",
     "bonus": "ncb", "garage": "garage network cashless", "katega": "depreciation", "kitna": "how much",
     "tyre": "tyres tubes batteries", "approve": "approval authority", "deadline": "time limit",
+    "tell": "intimate", "notify": "intimate", "accident": "loss", "windscreen": "glass windshield",
+    "sign": "approve", "contract": "wording", "loan": "financier", "bank": "financier", "suv": "engine capacity cc",
+    "tier": "city tier", "discount": "ncb bonus", "court": "legal action", "photos": "photographs",
 }
 
 
@@ -50,22 +54,50 @@ class Retriever:
             self.model = TextEmbedding(EMBED_MODEL, cache_dir=os.environ.get("FASTEMBED_CACHE", os.path.join("/tmp", "fastembed")))
         return self.model
 
+    def embed(self, texts, query=False, timeout=60):
+        """Vectors for texts, from the configured backend."""
+        if EMBED_BACKEND == "fastembed":
+            m = self._embedder()
+            return np.array(list(m.query_embed(texts) if query else m.embed(texts)), dtype=np.float32)
+        from .llm import embed_api
+        out = []
+        for i in range(0, len(texts), 64):
+            for attempt in range(6 if len(texts) > 1 else 1):
+                try:
+                    out += embed_api(EMBED_MODEL, texts[i:i + 64], timeout=timeout)
+                    break
+                except Exception:  # noqa: BLE001 - batch build on the laptop: wait out the per-minute limit
+                    if attempt == 5 or len(texts) == 1:
+                        raise
+                    import time
+                    time.sleep(10)
+        return np.array(out, dtype=np.float32)
+
+    def query_vector(self, q):
+        if q not in self._qcache:
+            try:
+                v = self.embed([q], query=True, timeout=8)[0]
+            except Exception:  # noqa: BLE001 - one retry through a per-minute limit, then the caller falls back to BM25
+                import time
+                time.sleep(2)
+                v = self.embed([q], query=True, timeout=8)[0]
+            self._qcache[q] = v / (np.linalg.norm(v) + 1e-9)
+        return self._qcache[q]
+
     def _vectors(self):
-        key = hashlib.sha256(json.dumps(self.docs).encode()).hexdigest()[:16]
+        self._qcache = {}
+        key = hashlib.sha256((EMBED_MODEL + json.dumps(self.docs)).encode()).hexdigest()[:16]
         path = os.path.join(_VEC_DIR, f"vectors_{key}.npy")
         if os.path.exists(path):
             return np.load(path)
         try:
-            vecs = np.array(list(self._embedder().embed([d[:2000] for d in self.docs])), dtype=np.float32)
+            vecs = self.embed([d[:2000] for d in self.docs])
         except Exception as e:  # noqa: BLE001 - BM25 alone still works
             print(f"embeddings unavailable ({type(e).__name__}: {e}); BM25 only")
             return None
         vecs /= np.linalg.norm(vecs, axis=1, keepdims=True) + 1e-9
         try:
             os.makedirs(_VEC_DIR, exist_ok=True)
-            for old in os.listdir(_VEC_DIR):
-                if old.startswith("vectors_"):
-                    os.remove(os.path.join(_VEC_DIR, old))
             np.save(path, vecs)
         except OSError:
             pass
@@ -90,16 +122,26 @@ class Retriever:
             fused[i] = fused.get(i, 0) + 1 / (60 + r)
         if self.vecs is not None:
             try:
-                q = np.array(list(self._embedder().query_embed([query]))[0], dtype=np.float32)
-                q /= np.linalg.norm(q) + 1e-9
-                sims = self.vecs[idx] @ q
+                sims = self.vecs[idx] @ self.query_vector(query)
                 for r, j in enumerate(np.argsort(-sims)[:50]):
                     fused[idx[j]] = fused.get(idx[j], 0) + 1 / (60 + r)
             except Exception as e:  # noqa: BLE001
                 print(f"dense search failed: {e}")
         # Authority breaks near-ties: the wording beats the manual, which beats the FAQ (manual 2.1).
         ranked = sorted(fused, key=lambda i: -(fused[i] + 0.0004 * self.chunks[i]["authority"]))
-        return [self.chunks[i] for i in ranked[:k]]
+        # Diversity: bulletins repeat the same reminders week after week; keep at most two, so they cannot
+        # crowd out the clause that decides the answer.
+        out, bulletins = [], 0
+        for i in ranked:
+            c = self.chunks[i]
+            if c["doc_type"] == "bulletin":
+                if bulletins >= 2 and not re.search(r"\bG-\d{3}\b", query):
+                    continue
+                bulletins += 1
+            out.append(c)
+            if len(out) == k:
+                break
+        return out
 
     def mentioning(self, pattern, role="claims_executive", include=("unreadable",)):
         """Every chunk whose text names a claim, survey or policy number: the claim file."""

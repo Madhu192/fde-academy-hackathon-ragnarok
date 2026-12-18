@@ -1,0 +1,109 @@
+[
+ [
+  5,
+  "BM25 only, no metadata filter",
+  16,
+  22,
+  [
+   "Q01",
+   "Q10",
+   "Q12",
+   "Q14",
+   "Q18",
+   "Q19"
+  ]
+ ],
+ [
+  5,
+  "BM25 only + metadata filter",
+  17,
+  22,
+  [
+   "Q01",
+   "Q12",
+   "Q14",
+   "Q18",
+   "Q19"
+  ]
+ ],
+ [
+  5,
+  "Dense only (bge-small) + filter",
+  20,
+  22,
+  [
+   "Q04",
+   "Q05"
+  ]
+ ],
+ [
+  5,
+  "Hybrid RRF + filter",
+  19,
+  22,
+  [
+   "Q05",
+   "Q14",
+   "Q19"
+  ]
+ ],
+ [
+  5,
+  "Hybrid RRF + filter + cross-reference expansion",
+  19,
+  22,
+  [
+   "Q05",
+   "Q14",
+   "Q19"
+  ]
+ ],
+ [
+  8,
+  "BM25 only, no metadata filter",
+  17,
+  22,
+  [
+   "Q01",
+   "Q10",
+   "Q14",
+   "Q18",
+   "Q19"
+  ]
+ ],
+ [
+  8,
+  "BM25 only + metadata filter",
+  18,
+  22,
+  [
+   "Q01",
+   "Q14",
+   "Q18",
+   "Q19"
+  ]
+ ],
+ [
+  8,
+  "Dense only (bge-small) + filter",
+  21,
+  22,
+  [
+   "Q04"
+  ]
+ ],
+ [
+  8,
+  "Hybrid RRF + filter",
+  22,
+  22,
+  []
+ ],
+ [
+  8,
+  "Hybrid RRF + filter + cross-reference expansion",
+  22,
+  22,
+  []
+ ]
+]

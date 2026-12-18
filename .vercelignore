@@ -1,0 +1,11 @@
+.venv
+venv
+.git
+hackathon
+screenshots
+eval
+answers.jsonl
+data/database/csv
+data/database/lanesure_claims.sql
+**/__pycache__
+app/.env

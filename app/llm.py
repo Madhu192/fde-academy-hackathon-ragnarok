@@ -8,28 +8,73 @@ import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 
 from . import config
 
-_CACHE_PATH = os.path.join("/tmp" if os.environ.get("VERCEL") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache"), "llm_cache.json")
-try:
-    _CACHE = json.load(open(_CACHE_PATH, encoding="utf-8"))
-except Exception:
-    _CACHE = {}
-
-
-def _save():
+# Answers to repeated prompts are cached: read from the repository copy, written wherever the disk allows
+# (the repository folder on a laptop, /tmp on a read-only server).
+_REPO_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "llm_cache.json")
+_TMP_CACHE = "/tmp/llm_cache.json"
+_CACHE = {}
+for _p in (_REPO_CACHE, _TMP_CACHE):
     try:
-        os.makedirs(os.path.dirname(_CACHE_PATH), exist_ok=True)
-        json.dump(_CACHE, open(_CACHE_PATH, "w", encoding="utf-8"), ensure_ascii=False)
-    except OSError:
+        _CACHE.update(json.load(open(_p, encoding="utf-8")))
+    except Exception:
         pass
 
 
+def _save():
+    for p in (_REPO_CACHE, _TMP_CACHE):
+        try:
+            json.dump(_CACHE, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+            return
+        except OSError:
+            continue
+
+
+class _Resp:
+    def __init__(self, d):
+        self.choices = [type("C", (), {"message": type("M", (), {"content": (c.get("message") or {}).get("content")})(),
+                                       "finish_reason": c.get("finish_reason")})() for c in d.get("choices") or []]
+
+
+class _Completions:
+    def __init__(self, base_url, key, timeout):
+        self.base_url, self.key, self.timeout = base_url.rstrip("/"), key, timeout
+
+    def create(self, **payload):
+        """POST /chat/completions with the standard library: no SDK to bundle on the server."""
+        extra = payload.pop("extra_body", None) or {}
+        payload.update(extra)
+        req = urllib.request.Request(f"{self.base_url}/chat/completions", json.dumps(payload).encode(),
+                                     {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                d = json.load(r)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"HTTP {e.code}: {e.read()[:200]!r}") from None
+        if d.get("error"):
+            raise RuntimeError(str(d["error"])[:200])
+        return _Resp(d)
+
+
 def _client(base_url, key_env, timeout=45):
-    from openai import OpenAI
     key = os.environ.get(key_env, "") if key_env != "NONE" else "none"
-    return OpenAI(base_url=base_url, api_key=key or "missing", timeout=timeout, max_retries=0)
+    c = type("Client", (), {})()
+    c.chat = type("Chat", (), {})()
+    c.chat.completions = _Completions(base_url, key or "missing", timeout)
+    return c
+
+
+def embed_api(model, texts, timeout=60):
+    """Embeddings from OpenRouter's free embedding models (document vectors are cached; one call per question)."""
+    req = urllib.request.Request("https://openrouter.ai/api/v1/embeddings", json.dumps({"model": model, "input": texts}).encode(),
+                                 {"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY', '')}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        d = json.load(r)
+    return [row["embedding"] for row in sorted(d["data"], key=lambda x: x["index"])]
 
 
 def chat(system, user, max_tokens=2500, deadline=48.0, use_cache=True):

@@ -1,5 +1,10 @@
+# Server (Vercel, Docker, laptop). Lean on purpose: OCR, vision and audio run once on the laptop (requirements-ingest.txt)
 fastapi
 uvicorn
+pydantic
 pypdf
 rank-bm25
-openai
+
+numpy
+openpyxl
+# fastembed  (optional: EMBED_BACKEND=fastembed for local vectors)
