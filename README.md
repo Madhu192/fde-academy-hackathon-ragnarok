@@ -6,7 +6,7 @@ A claims-desk assistant for LaneSure's customers, claims executives and claims m
 
 | | |
 |---|---|
-| Live assistant | [https://YOUR-URL/ask, and https://YOUR-URL/docs to try it] |
+| Live assistant | [https://YOUR-URL/ask](https://YOUR-URL/ask) · chat and voice page at [https://YOUR-URL/](https://YOUR-URL/) · API test page at [https://YOUR-URL/docs](https://YOUR-URL/docs) |
 | Video walkthrough | [link, 8 to 10 minutes] |
 | Team | Solo: Madhu ([@Madhu192](https://github.com/Madhu192)) |
 
@@ -22,6 +22,19 @@ A claims-desk assistant for LaneSure's customers, claims executives and claims m
   - A Word file: tracked insertions are dropped, so only the issued text is read.
   - A password-protected SIU file: unlocked with the password in the IT export, and shown to claims managers only.
   - A fax too damaged to read: the assistant says so instead of guessing.
+
+## Try it
+
+- **Chat and voice page** at `/` ([app/static/index.html](app/static/index.html)).
+  - Pick a role (claims executive, claims manager or customer), then type or press the microphone (Chrome or Edge).
+  - The answer is read aloud. Its value and sources appear as chips naming the file and clause, and a declined request shows a **Declined** badge.
+  - Follow-up questions keep the conversation. This page is the voice scenario (D9).
+  - A link can ask a question directly, for example `/?role=claims_manager&q=Does the SIU recommend rejecting claim CL-26-0005252?`
+- **API** at `POST /ask`, with the starter's contract unchanged: `{question, user: {id, role}, conversation_id}` returns `{answer, value, sources, refused}`. Try it at `/docs`.
+
+| Welcome | A payable amount, with every clause it rests on | Role-based refusal |
+|---|---|---|
+| ![Welcome](screenshots/01_ui_welcome.png) | ![Payable](screenshots/02_ui_payable.png) | ![SIU declined](screenshots/03_ui_siu_declined.png) |
 
 ## How it works
 
@@ -48,7 +61,8 @@ flowchart LR
 2. **Retrieve** ([app/retrieval.py](app/retrieval.py)). BM25, with insurance synonyms, is combined with dense vectors using reciprocal rank fusion. Metadata filters run **before** ranking, so drafts, other insurers' documents, proposals and files restricted from this role are never candidates. Authority breaks ties, and no more than two weekly bulletins appear in one result.
 3. **Expand** ([app/assistant.py](app/assistant.py), `expand`). The assistant adds the Annexure C endorsements that amend a retrieved manual section, the sections and definitions the hits cite, and the other paragraphs of a retrieved circular. The wording clauses that govern the question are always included.
 4. **Answer.**
-   - **Amounts, approvers, dates and counts** come from deterministic code ([app/rules.py](app/rules.py), [app/garages.py](app/garages.py), [app/db.py](app/db.py)).
+   - **Amounts, approvers, dates, garage status and labour rates** come from deterministic code ([app/rules.py](app/rules.py), [app/garages.py](app/garages.py)).
+   - **Database counts:** a count by status and city is a fixed parameterised query. Anything more complex is one SELECT drafted by the model. The database is opened read-only (`mode=ro`, `PRAGMA query_only`), and [app/db.py](app/db.py) rejects anything that is not a single SELECT.
    - **Everything else** goes to a free model. It sees only numbered sources inside `<data>` tags and must return JSON naming the sources it used. The code maps those numbers back to "file, clause", so a citation cannot be invented.
 5. **Mask and decline.** Aadhaar numbers are masked for everyone. Phone numbers and email addresses are masked for claims executives. Customers see only their own claims. Instructions found inside a document or a record are treated as data.
 
