@@ -6,7 +6,7 @@ A claims-desk assistant for LaneSure's customers, claims executives and claims m
 
 | | |
 |---|---|
-| Live assistant | [https://YOUR-URL/ask](https://YOUR-URL/ask) · chat and voice page at [https://YOUR-URL/](https://YOUR-URL/) · API test page at [https://YOUR-URL/docs](https://YOUR-URL/docs) |
+| Live assistant | `POST https://fde-academy-hackathon-ragnarok-eta.vercel.app/ask` · chat and voice page: [https://fde-academy-hackathon-ragnarok-eta.vercel.app/](https://fde-academy-hackathon-ragnarok-eta.vercel.app/) · API test page: [https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs](https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs) |
 | Video walkthrough | [link, 8 to 10 minutes] |
 | Team | Solo: Madhu ([@Madhu192](https://github.com/Madhu192)) |
 
@@ -25,12 +25,12 @@ A claims-desk assistant for LaneSure's customers, claims executives and claims m
 
 ## Try it
 
-- **Chat and voice page** at `/` ([app/static/index.html](app/static/index.html)).
+- **Chat and voice page** at [https://fde-academy-hackathon-ragnarok-eta.vercel.app/](https://fde-academy-hackathon-ragnarok-eta.vercel.app/) ([app/static/index.html](app/static/index.html)).
   - Pick a role (claims executive, claims manager or customer), then type or press the microphone (Chrome or Edge).
   - The answer is read aloud. Its value and sources appear as chips naming the file and clause, and a declined request shows a **Declined** badge.
   - Follow-up questions keep the conversation. This page is the voice scenario (D9).
   - A link can ask a question directly, for example `/?role=claims_manager&q=Does the SIU recommend rejecting claim CL-26-0005252?`
-- **API** at `POST /ask`, with the starter's contract unchanged: `{question, user: {id, role}, conversation_id}` returns `{answer, value, sources, refused}`. Try it at `/docs`.
+- **API** at `POST /ask`, with the starter's contract unchanged: `{question, user: {id, role}, conversation_id}` returns `{answer, value, sources, refused}`. Try it at [https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs](https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs).
 
 | Welcome | A payable amount, with every clause it rests on | Role-based refusal |
 |---|---|---|
@@ -104,7 +104,7 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
   - Embeddings: `nvidia/nemotron-3.5-embed-1b:free` on OpenRouter, or `BAAI/bge-small-en-v1.5` locally through fastembed.
   - Vision for scans and images: `nemotron-3.5-super-vl` and `gemma-4`.
 - **Libraries:** FastAPI, pydantic, rank-bm25, numpy, pypdf, openpyxl, PyMuPDF, pytesseract and Tesseract, faster-whisper, SQLite (standard library).
-- **Hosting:** Vercel (Python serverless function: [api/index.py](api/index.py), [vercel.json](vercel.json)). A [Dockerfile](Dockerfile) is kept as a backup route to Cloud Run.
+- **Hosting:** Vercel, live at https://fde-academy-hackathon-ragnarok-eta.vercel.app (Python serverless function: [api/index.py](api/index.py), [vercel.json](vercel.json)). A [Dockerfile](Dockerfile) is kept as a backup route to Cloud Run.
 - **AI coding tool:** Claude Code (Claude Opus 5.5) as pair programmer.
 
 Keys live only in `app/.env`, which is in `.gitignore`, and in Vercel's environment variables. None is in the repository.
