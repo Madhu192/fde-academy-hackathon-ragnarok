@@ -58,13 +58,37 @@ def _cached(path, key, producer):
     return val
 
 
+_VOCAB = None
+
+
+def _vocab():
+    """Words used in the data room's clean text (Markdown and PDFs with a text layer), for judging OCR."""
+    global _VOCAB
+    if _VOCAB is None:
+        words = set()
+        root = os.path.join(config.DATA_DIR, "documents")
+        for p in glob.glob(os.path.join(root, "**", "*"), recursive=True):
+            try:
+                if p.endswith(".md"):
+                    words |= set(re.findall(r"[a-z]{3,}", open(p, encoding="utf-8-sig").read().lower()))
+                elif p.endswith(".pdf"):
+                    from pypdf import PdfReader
+                    r = PdfReader(p)
+                    if not r.is_encrypted:
+                        words |= set(re.findall(r"[a-z]{3,}", " ".join((pg.extract_text() or "") for pg in r.pages).lower()))
+            except Exception:
+                continue
+        _VOCAB = words
+    return _VOCAB
+
+
 def _ocr_quality(text):
-    """Share of tokens that look like real words. Garbled OCR scores low."""
-    toks = re.findall(r"\S+", text)
-    if not toks:
+    """Share of words (3+ letters) that also appear in the data room's clean text. Garbled OCR scores low."""
+    words = re.findall(r"[A-Za-z]{3,}", text)
+    if not words:
         return 0.0
-    good = sum(1 for t in toks if re.fullmatch(r"[A-Za-z][a-z]{1,}[.,;:]?|[\d,./₹%:-]+|[A-Z]{1,4}[\d/-]*", t))
-    return good / len(toks)
+    v = _vocab()
+    return sum(1 for w in words if w.lower() in v) / len(words)
 
 
 def _page_images(path):
@@ -100,7 +124,7 @@ def ocr_text(path, force_vision=False):
     pages = None
     tess = _cached(path, "tesseract", lambda: "\n".join(_tesseract(p) for p in (pages or _page_images(path))))
     tess = tess or ""
-    if not force_vision and _ocr_quality(tess) >= 0.75:
+    if not force_vision and _ocr_quality(tess) >= 0.85:
         return tess, "tesseract"
     vis = _cached(path, "vision", lambda: "\n".join(_vision(p) for p in _page_images(path)))
     if vis:
@@ -391,9 +415,12 @@ def build_chunks(data_dir=None):
                 if method == "protected":
                     units = [("whole file", f"{name}: this file is password-protected and could not be opened.")]
                     meta["status"] = "unreadable"
-                elif _ocr_quality(text) < 0.5 or "[unreadable]" in text and len(re.sub(r"\[unreadable\]|\s", "", text)) < 200:
+                elif _ocr_quality(text) < 0.6 or "[unreadable]" in text and len(re.sub(r"\[unreadable\]|\s", "", text)) < 200:
                     units = [("whole file", f"{name}: this document cannot be read (illegible scan). Readable fragments: {text[:300]}")]
                     meta["status"] = "unreadable"
+                elif meta["doc_type"] == "siu":
+                    parts = re.split(r"^(CL-\d{2}-\d{7})\s*$", text, flags=re.M)
+                    units = [("header", parts[0])] + [(f"case {parts[i]}", parts[i] + "\n" + parts[i + 1]) for i in range(1, len(parts), 2)]
                 else:
                     kind = meta["doc_type"] if meta["doc_type"] in ("manual", "circular") else ("memo" if meta["doc_type"] == "regional_memo" else "other")
                     units = split_clauses(text, kind)

@@ -35,9 +35,13 @@ def _password_candidates():
         for f in files:
             if f.lower().endswith((".csv", ".md", ".txt")):
                 try:
-                    raw = open(os.path.join(dirpath, f), "rb").read().decode("utf-8", "replace")
+                    data = open(os.path.join(dirpath, f), "rb").read()
                 except OSError:
                     continue
+                try:
+                    raw = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    raw = data.decode("cp1252", "replace")
                 if "password" in raw.lower():
                     found += re.findall(r"[Pp]assword[^\n]{0,80}?[\"“']([^\"”'\s]{4,40})[\"”']", raw)
     return found
