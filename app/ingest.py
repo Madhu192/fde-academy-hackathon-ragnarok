@@ -123,7 +123,7 @@ def ocr_text(path, force_vision=False):
     """Text of a scanned PDF or image: Tesseract first, vision model when Tesseract gives junk."""
     pages = None
     tess = _cached(path, "tesseract", lambda: "\n".join(_tesseract(p) for p in (pages or _page_images(path))))
-    tess = tess or ""
+    tess = fix_ocr_currency(tess or "")
     if not force_vision and _ocr_quality(tess) >= 0.85:
         return tess, "tesseract"
     vis = _cached(path, "vision", lambda: "\n".join(_vision(p) for p in _page_images(path)))
@@ -286,13 +286,37 @@ def read_pdf(path):
         else:
             return "", "protected"
     text = "\n".join(p.extract_text() or "" for p in reader.pages)
-    if len(re.sub(r"\s", "", text)) < 80:  # a scan: no text layer
+    if len(re.sub(r"\s", "", text)) < 80 or _is_scan(path):
+        # A scan: what a person sees is the image, so OCR it. A text layer behind a scan can be wrong.
         return ocr_text(path)
     if "rate_card_addendum" in path.lower():  # table printed only as an image
         extra, method = ocr_text(path)
         text += "\n" + extra
         return text, "text+" + method
     return text, "text"
+
+
+def _is_scan(path):
+    """True when a page is covered by one image (a scanned page), whatever text layer sits behind it."""
+    try:
+        import pymupdf
+        doc = pymupdf.open(path)
+        for page in doc:
+            area = page.rect.width * page.rect.height
+            for img in page.get_images(full=True):
+                for r in page.get_image_rects(img[0]):
+                    if r.width * r.height > 0.6 * area:
+                        return True
+    except Exception:
+        return False
+    return False
+
+
+def fix_ocr_currency(text):
+    """Tesseract has no rupee sign: it reads ₹ as '%' or '2'. Restore it before amounts in lakh format."""
+    text = re.sub(r"(?<![\w,])[%2]\s?((?:\d{1,2},)?\d{1,2},\d{3})(?!\d|,\d)", lambda m: "₹" + m.group(1)
+                  if m.group(0)[0] == "%" or re.fullmatch(r"\d,\d{2},\d{3}", m.group(1)) else m.group(0), text)
+    return text
 
 
 def read_docx_issued(path):

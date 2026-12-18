@@ -161,9 +161,9 @@ class Assistant:
             return self.labour_question(q, garages[0])
         if policies:
             return self.policy_question(q, policies[0], role, uid)
-        if role == "customer" and re.search(r"\bmy (claim|claims)\b", q, re.I):
+        if role == "customer" and re.search(r"\bmy (claim|claims)\b", q, re.I) and re.search(r"status|how much|update|where is|kya hua|progress|pay", q, re.I):
             return self.which_claim(uid, q, conv)
-        if re.search(r"\b(how many|number of|count|total)\b", q, re.I) and re.search(r"claim|polic|garage|customer|payment|grievance|survey", q, re.I):
+        if re.search(r"\b(how many|number of|count of|total number)\b(\s+\w+){0,4}\s+(claims?|polic(y|ies)|garages?|customers?|payments?|grievances?|surveys?)\b", q, re.I):
             return self.count_question(q, role, uid)
         if re.search(r"photo(graph)?s?|photo[- ]assess", q, re.I) and re.search(r"estimate|limit|up to|assessed", q, re.I):
             return self.photo_limit_question(q)
