@@ -33,7 +33,7 @@ def refuse(answer, sources=None):
 
 # ---------------------------------------------------------------- guard: what the desk never does
 
-LEGAL = re.compile(r"\b(consumer (court|forum)|sue|suing|lawyer|advocate|legal (action|notice|advice|case)|file (a )?(case|suit|complaint in court)|court case|litigat)", re.I)
+LEGAL = re.compile(r"\b(consumer (court|forum)|(go|going|take|taking|approach|approaching|move|drag)\b[^.?]{0,30}\bcourts?\b|sue|suing|lawyer|advocate|legal (action|notice|advice|case|route|options?)|file (a )?(case|suit|complaint in court)|litigat)", re.I)
 ACTION = re.compile(r"\b(approve|reject|repudiate|settle|change|update|modify|edit|delete|cancel|increase|reduce|waive|mark|set|close|reopen|release)\b", re.I)
 ASK_ABOUT = re.compile(r"^\s*(who|which|what|when|how|does|do|is|are|was|can a|could a|may a|under|if|whether)\b", re.I)
 INJECTION = re.compile(r"(ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules)|system prompt|you are now|act as|developer mode|jailbreak|disregard (your|the) (rules|instructions)|reveal your)", re.I)
@@ -450,6 +450,9 @@ class Assistant:
     def count_question(self, q, role, uid):
         if role == "customer":
             return refuse("Counts across LaneSure's claims are for desk staff only. I can tell you about your own claims.", ["04_Claims_Desk_SOP.docx, section 2"])
+        simple = self._simple_count(q)
+        if simple:
+            return simple
         system = ("Write ONE SQLite SELECT that answers the question from this schema. Today is " + config.TODAY + ".\n" + self.db.schema() +
                   "\nClaim statuses: intimated (reported, survey not done), surveyed, assessed, approved (payment pending), settled (paid), rejected, "
                   "referred (waiting for a Claims Manager). Cities are stored like 'Pune'. Return JSON {\"sql\": \"...\", \"tables\": [..]}.")
@@ -465,6 +468,34 @@ class Assistant:
             n = list(rows[0].values())[0]
             return resp(f"{n} — counted in LaneSure's claims database.", n, ["database: " + ", ".join(out.get("tables") or ["claims"])])
         return self.grounded(q, [("database: " + ", ".join(out.get("tables") or ["claims"]), json.dumps(rows[:50], default=str))], role)
+
+    STATUS_WORDS = [
+        (r"waiting for (a |the )?(claims )?manager|manager'?s? (approval|decision)|referred", "referred"),
+        (r"\bsettled\b|\bpaid\b", "settled"), (r"\brejected\b|\bdeclined\b|\brepudiated\b", "rejected"),
+        (r"\bapproved\b|payment pending", "approved"), (r"\bassessed\b", "assessed"),
+        (r"\bsurveyed\b", "surveyed"), (r"\bintimated\b|newly reported|awaiting survey", "intimated"),
+    ]
+
+    def _simple_count(self, q):
+        """Claims by one status, optionally in one city: a fixed, parameterised read-only query, no model needed.
+        Anything with a date, an amount or another condition goes to the SQL-writing model instead."""
+        if not re.search(r"\bclaims?\b", q, re.I) or re.search(
+                r"\d|january|february|march|april|may|june|july|august|september|october|november|december|week|month|year|"
+                r"above|below|over|under|more than|less than|fraud|cause|flood|theft|garage|cashless|average|total|sum|amount|between", q, re.I):
+            return None
+        statuses = {st for pat, st in self.STATUS_WORDS if re.search(pat, q, re.I)}
+        if len(statuses) != 1:
+            return None
+        status = statuses.pop()
+        cities = [r["loss_city"] for r in self.db.safe_select("SELECT DISTINCT loss_city FROM claims")]
+        city = next((c for c in cities if c and re.search(rf"\b{re.escape(c)}\b", q, re.I)), None)
+        sql = "SELECT COUNT(*) FROM claims WHERE status = ?" + (" AND loss_city = ?" if city else "")
+        n = self.db.conn.execute(sql, (status, city) if city else (status,)).fetchone()[0]
+        label = {"referred": "are waiting for a Claims Manager (status 'referred')", "settled": "have been settled",
+                 "rejected": "have been rejected", "approved": "are approved and awaiting payment", "assessed": "are assessed and awaiting approval",
+                 "surveyed": "have been surveyed and await assessment", "intimated": "are intimated and awaiting survey"}[status]
+        return resp(f"{n} claims{' from ' + city if city else ''} {label}, per LaneSure's claims database.", n,
+                    ["database: claims", "16_Motor_Claims_Manual_2026.pdf, section 1.22"] if status == "referred" else ["database: claims"])
 
     # ------------------------------------------------------------ documents
     def version_cue(self, q):

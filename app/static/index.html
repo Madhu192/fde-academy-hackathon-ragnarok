@@ -5,134 +5,388 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaneSure Claims Desk Assistant</title>
 <style>
-  :root { --ink:#1c2230; --muted:#5d6676; --line:#dfe3ea; --bg:#f6f7f9; --card:#fff; --accent:#1f5fbf; --warn:#a4511b; }
+  :root {
+    --bg: #f4f6fa; --panel: #ffffff; --ink: #172033; --muted: #64708a; --faint: #8a94a8;
+    --line: #e3e8f0; --accent: #2457d6; --accent-ink: #ffffff; --accent-soft: #e9effd;
+    --ok: #127a4b; --ok-soft: #e4f5ec; --warn: #a94f12; --warn-soft: #fdf0e4;
+    --bubble-user: #2457d6; --bubble-user-ink: #ffffff; --bubble-bot: #ffffff;
+    --shadow: 0 1px 2px rgba(23,32,51,.06), 0 4px 16px rgba(23,32,51,.06);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --panel: #161d2c; --ink: #e8ecf4; --muted: #9aa5bb; --faint: #6f7a90;
+      --line: #263049; --accent: #6b93ff; --accent-ink: #0f1420; --accent-soft: #1d2a48;
+      --ok: #5fd49a; --ok-soft: #133326; --warn: #f2a56b; --warn-soft: #3a2614;
+      --bubble-user: #3d6cf0; --bubble-user-ink: #ffffff; --bubble-bot: #161d2c;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
-  h1 { font-size:22px; margin:0 0 4px; }
-  .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  label { font-size:13px; color:var(--muted); }
-  select, input, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
-  textarea { width:100%; min-height:72px; resize:vertical; margin:10px 0; }
-  button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
-  button.secondary { background:#fff; color:var(--accent); }
-  button:disabled { opacity:.5; cursor:default; }
-  #mic.listening { background:#c0392b; border-color:#c0392b; }
-  .answer { font-size:17px; white-space:pre-wrap; }
-  .meta { margin-top:12px; font-size:14px; color:var(--muted); }
-  .meta b { color:var(--ink); }
-  .sources { margin:6px 0 0; padding-left:18px; font-size:14px; }
-  .refused { color:var(--warn); font-weight:600; }
-  .status { font-size:13px; color:var(--muted); min-height:20px; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; cursor: pointer; }
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+
+  /* Sidebar */
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column;
+          padding: 22px 18px; gap: 22px; overflow-y: auto; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), #6a3df0);
+          display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -.5px; }
+  .brand h1 { font-size: 16px; margin: 0; line-height: 1.2; }
+  .brand p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .section-title { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 9px; }
+  .roles { display: flex; flex-direction: column; gap: 7px; }
+  .role { display: flex; gap: 11px; align-items: flex-start; text-align: left; padding: 10px 11px; border-radius: 10px;
+          border: 1px solid var(--line); background: transparent; color: var(--ink); transition: border-color .15s, background .15s; }
+  .role:hover { border-color: var(--accent); }
+  .role[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+            font-size: 12px; font-weight: 700; color: #fff; }
+  .role b { display: block; font-size: 14px; font-weight: 600; }
+  .role span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  .examples { display: flex; flex-direction: column; gap: 6px; }
+  .example { text-align: left; border: 0; background: transparent; color: var(--ink); padding: 8px 10px; border-radius: 8px;
+             font-size: 13.5px; line-height: 1.4; }
+  .example:hover { background: var(--accent-soft); color: var(--accent); }
+  .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; }
+  .switch { position: relative; width: 38px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--line); border-radius: 22px; transition: .2s; cursor: pointer; }
+  .slider::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(16px); }
+  select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .foot { margin-top: auto; font-size: 12px; color: var(--faint); line-height: 1.5; }
+  .foot a { color: var(--muted); }
+
+  /* Main */
+  main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; border-bottom: 1px solid var(--line);
+           background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); }
+  header .who { font-size: 14px; color: var(--muted); }
+  header .who b { color: var(--ink); }
+  .ghost { border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+  .ghost:hover { color: var(--ink); border-color: var(--faint); }
+  #thread { flex: 1; overflow-y: auto; padding: 28px 28px 12px; scroll-behavior: smooth; }
+  .inner { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .welcome { text-align: center; padding: 8vh 10px 10px; }
+  .welcome .logo { width: 52px; height: 52px; font-size: 22px; border-radius: 14px; margin: 0 auto 16px; }
+  .welcome h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.01em; }
+  .welcome p { margin: 0 auto 24px; color: var(--muted); max-width: 520px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 8px 14px;
+          font-size: 13.5px; box-shadow: var(--shadow); transition: border-color .15s, color .15s; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .msg { display: flex; gap: 12px; align-items: flex-start; animation: rise .22s ease-out; }
+  .msg.user { flex-direction: row-reverse; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg .avatar { width: 32px; height: 32px; }
+  .bubble { max-width: min(640px, 85%); padding: 12px 16px; border-radius: var(--radius); box-shadow: var(--shadow); }
+  .user .bubble { background: var(--bubble-user); color: var(--bubble-user-ink); border-top-right-radius: 4px; white-space: pre-wrap; }
+  .bot .bubble { background: var(--bubble-bot); border: 1px solid var(--line); border-top-left-radius: 4px; }
+  .bot .text { white-space: pre-wrap; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+  .badge.value { background: var(--ok-soft); color: var(--ok); }
+  .badge.refused { background: var(--warn-soft); color: var(--warn); }
+  .badge.time { background: transparent; color: var(--faint); font-weight: 500; padding-left: 0; }
+  .sources { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .sources .label { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); margin-bottom: 7px; }
+  .srcs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .src { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 10px 4px 8px; border-radius: 8px;
+         background: var(--accent-soft); color: var(--ink); max-width: 100%; }
+  .src .kind { font-size: 10px; font-weight: 700; letter-spacing: .03em; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+  .src .loc { color: var(--muted); }
+  .actions { display: flex; gap: 4px; margin-top: 8px; }
+  .icon-btn { border: 0; background: transparent; color: var(--faint); padding: 4px 6px; border-radius: 6px; font-size: 12.5px; }
+  .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
+  .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .hint { font-size: 12.5px; color: var(--faint); margin-top: 6px; }
+
+  /* Composer */
+  .composer-wrap { padding: 10px 28px 22px; }
+  .composer { max-width: 780px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; background: var(--panel);
+              border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: var(--shadow); transition: border-color .15s; }
+  .composer:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: inherit; padding: 8px 0; max-height: 160px; }
+  .round { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 0; display: grid; place-items: center; transition: background .15s, transform .1s; }
+  .round:active { transform: scale(.95); }
+  .round svg { width: 19px; height: 19px; }
+  #mic { background: var(--accent-soft); color: var(--accent); position: relative; }
+  #mic:disabled { opacity: .4; cursor: not-allowed; }
+  #mic.listening { background: #e0413b; color: #fff; }
+  #mic.listening::after { content: ""; position: absolute; inset: -4px; border-radius: 15px; border: 2px solid #e0413b; animation: pulse 1.3s infinite; }
+  @keyframes pulse { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
+  #send { background: var(--accent); color: var(--accent-ink); }
+  #send:disabled { opacity: .4; cursor: not-allowed; }
+  .status { max-width: 780px; margin: 6px auto 0; font-size: 12.5px; color: var(--faint); min-height: 18px; padding-left: 4px; }
+
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; }
+    aside { display: none; }
+    header, #thread, .composer-wrap { padding-left: 14px; padding-right: 14px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>LaneSure Claims Desk Assistant</h1>
-  <p class="sub">Ask out loud or type. The answer is spoken back and its sources shown below. The API is at <a href="/docs">/docs</a>.</p>
-
-  <div class="card">
-    <div class="row">
-      <label for="who">Asking as</label>
-      <select id="who">
-        <option value="ST-003|claims_executive">Claims executive (ST-003)</option>
-        <option value="ST-031|claims_manager">Claims manager (ST-031)</option>
-        <option value="CU-11971|customer">Customer (CU-11971)</option>
-      </select>
-      <label for="lang">Speech</label>
-      <select id="lang">
-        <option value="en-IN">English (India)</option>
-        <option value="hi-IN">Hindi / Hinglish</option>
-      </select>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo">L</div>
+      <div><h1>LaneSure Claims Desk</h1><p>Assistant for policies &amp; claims</p></div>
     </div>
-    <textarea id="q" placeholder="e.g. Does the Nil Depreciation add-on remove depreciation on tyres?"></textarea>
-    <div class="row">
-      <button id="mic" type="button">🎤 Speak</button>
-      <button id="ask" type="button" class="secondary">Ask</button>
-      <button id="stop" type="button" class="secondary">Stop voice</button>
-    </div>
-    <div class="status" id="status"></div>
-  </div>
 
-  <div class="card" id="out" hidden>
-    <div class="answer" id="answer"></div>
-    <div class="meta" id="value"></div>
-    <div class="meta"><b>Sources</b><ul class="sources" id="sources"></ul></div>
-  </div>
-</main>
+    <div>
+      <p class="section-title">Asking as</p>
+      <div class="roles" id="roles"></div>
+    </div>
+
+    <div>
+      <p class="section-title">Try asking</p>
+      <div class="examples" id="examples"></div>
+    </div>
+
+    <div>
+      <p class="section-title">Voice</p>
+      <div class="toggle"><span>Read answers aloud</span>
+        <label class="switch"><input type="checkbox" id="speakToggle" checked><span class="slider"></span></label></div>
+      <div class="toggle" style="margin-top:10px"><span>Speech language</span>
+        <select id="lang"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option></select></div>
+    </div>
+
+    <div class="foot">
+      Answers cite the clause that decides them. Personal data is masked by role.<br>
+      API: <a href="/docs">/docs</a> · LaneSure is a fictional insurer; all data is synthetic.
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="who" id="whoLabel"></div>
+      <button class="ghost" id="newChat" type="button">New conversation</button>
+    </header>
+    <div id="thread"><div class="inner" id="inner"></div></div>
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="q" rows="1" placeholder="Ask about a policy, a claim, or a rule…"></textarea>
+        <button class="round" id="mic" type="button" title="Speak your question">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+        </button>
+        <button class="round" id="send" type="button" title="Send" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+  </main>
+</div>
+
 <script>
+const ROLES = [
+  { id: "ST-003", role: "claims_executive", name: "Claims executive", initials: "CE", color: "#2457d6",
+    desc: "All claims; phone & email masked", examples: [
+      "Calculate what we owe on claim CL-26-0004501 after depreciation and deductibles.",
+      "Who has the authority to approve the payable amount on claim CL-26-0003895?",
+      "Does the Nil Depreciation add-on remove depreciation on tyres?",
+      "What depreciation applies to a fibreglass rear spoiler that is replaced?",
+      "Does the SIU recommend rejecting claim CL-26-0005252?",
+    ] },
+  { id: "ST-031", role: "claims_manager", name: "Claims manager", initials: "CM", color: "#6a3df0",
+    desc: "Everything, including SIU findings", examples: [
+      "Does the SIU recommend rejecting claim CL-26-0005252?",
+      "How many claims are waiting for a manager's approval?",
+      "Under the current private car wording, how soon after a loss must an own-damage claim be intimated?",
+    ] },
+  { id: "CU-11971", role: "customer", name: "Customer", initials: "CU", color: "#127a4b",
+    desc: "Only their own policies & claims", examples: [
+      "How much will LaneSure pay on my claim CL-26-0001231?",
+      "What is the status of my claim?",
+      "Should I take LaneSure to court over my claim?",
+    ] },
+];
 const $ = id => document.getElementById(id);
-let conversation = "voice-" + Math.random().toString(36).slice(2, 10);
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let current = ROLES[0];
+let conversation = newId();
+let busy = false;
 
-$("who").onchange = () => { conversation = "voice-" + Math.random().toString(36).slice(2, 10); };
+function newId() { return "web-" + Math.random().toString(36).slice(2, 10); }
 
-function speak(text) {
-  if (!window.speechSynthesis) return;
+function renderRoles() {
+  const box = $("roles"); box.replaceChildren();
+  for (const r of ROLES) {
+    const b = el("button", "role"); b.type = "button"; b.setAttribute("aria-pressed", r === current);
+    const av = el("div", "avatar", r.initials); av.style.background = r.color;
+    const t = el("div"); t.append(el("b", null, r.name), el("span", null, r.desc));
+    b.append(av, t);
+    b.onclick = () => { if (r !== current) { current = r; reset(); } };
+    box.append(b);
+  }
+  $("whoLabel").replaceChildren("Asking as ", el("b", null, `${current.name} · ${current.id}`));
+  const ex = $("examples"); ex.replaceChildren();
+  for (const q of current.examples) { const b = el("button", "example", q); b.type = "button"; b.onclick = () => ask(q); ex.append(b); }
+}
+
+function welcome() {
+  const w = el("div", "welcome");
+  w.append(el("div", "logo", "L"), el("h2", null, "How can I help with a claim today?"),
+    el("p", null, "Ask about cover, payable amounts, approvals or a claim's status, by typing or with the microphone. Every answer shows the clause it rests on."));
+  const chips = el("div", "chips");
+  for (const q of current.examples.slice(0, 4)) { const c = el("button", "chip", q); c.type = "button"; c.onclick = () => ask(q); chips.append(c); }
+  w.append(chips);
+  $("inner").replaceChildren(w);
+}
+
+function reset() {
+  conversation = newId();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  renderRoles(); welcome(); $("status").textContent = "";
+}
+
+function scrollDown() { const t = $("thread"); t.scrollTop = t.scrollHeight; }
+
+function addUser(text) {
+  const w = $("inner").querySelector(".welcome"); if (w) w.remove();
+  const m = el("div", "msg user");
+  const av = el("div", "avatar", current.initials); av.style.background = current.color;
+  m.append(av, el("div", "bubble", text));
+  $("inner").append(m); scrollDown();
+}
+
+function botShell() {
+  const m = el("div", "msg bot");
+  const av = el("div", "avatar", "L"); av.style.background = "linear-gradient(135deg, var(--accent), #6a3df0)";
+  const b = el("div", "bubble");
+  const typing = el("div", "typing"); typing.append(el("i"), el("i"), el("i"));
+  b.append(typing);
+  m.append(av, b); $("inner").append(m); scrollDown();
+  return b;
+}
+
+function kindOf(file) {
+  const ext = (file.match(/\.(\w+)$/) || [, ""])[1].toLowerCase();
+  if (file.startsWith("database")) return "DB";
+  return { pdf: "PDF", docx: "DOC", xlsx: "XLS", csv: "CSV", md: "MD", jpg: "IMG", png: "IMG", wav: "AUDIO" }[ext] || "DOC";
+}
+
+function prettyFile(file) {
+  return file.replace(/^database:\s*/, "Database: ").replace(/\.(pdf|docx|xlsx|csv|md|jpg|png|wav)$/i, "")
+             .replace(/^\d{2}_/, "").replace(/_/g, " ");
+}
+
+function fillBot(b, d, ms) {
+  b.replaceChildren();
+  const badges = el("div", "badges");
+  if (d.refused) badges.append(el("span", "badge refused", "Declined"));
+  else if (d.value != null && d.value !== "") badges.append(el("span", "badge value", "Answer: " + showValue(d)));
+  if (badges.childElementCount) b.append(badges);
+  b.append(el("div", "text", d.answer || "(no answer)"));
+  if (d.sources && d.sources.length) {
+    const s = el("div", "sources"); s.append(el("div", "label", "Sources"));
+    const list = el("div", "srcs");
+    for (const src of d.sources) {
+      const i = src.indexOf(", ");
+      const file = i > 0 ? src.slice(0, i) : src, loc = i > 0 ? src.slice(i + 2) : "";
+      const chip = el("span", "src"); chip.title = src;
+      chip.append(el("span", "kind", kindOf(file)), el("span", null, prettyFile(file)));
+      if (loc) chip.append(el("span", "loc", "· " + loc));
+      list.append(chip);
+    }
+    s.append(list); b.append(s);
+  }
+  const actions = el("div", "actions");
+  const play = el("button", "icon-btn", "🔊 Read aloud"); play.type = "button"; play.onclick = () => speak(d.answer || "", true);
+  const copy = el("button", "icon-btn", "Copy"); copy.type = "button";
+  copy.onclick = () => navigator.clipboard && navigator.clipboard.writeText(d.answer || "").then(() => { copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); });
+  actions.append(play, copy, el("span", "badge time", ms < 1000 ? "under 1 s" : (ms / 1000).toFixed(1) + " s"));
+  b.append(actions);
+  scrollDown();
+}
+
+function inr(n) {  // Indian digit grouping: 274000 -> 2,74,000
+  const s = String(Math.round(n)); if (s.length <= 3) return s;
+  return s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + s.slice(-3);
+}
+function showValue(d) {
+  const v = String(d.value);
+  if (/^\d+(\.\d+)?$/.test(v) && (d.answer || "").includes("₹" + inr(v))) return "₹" + inr(v);
+  return v.replace(/_/g, " ");
+}
+
+function speak(text, force) {
+  if (!window.speechSynthesis || (!force && !$("speakToggle").checked)) return;
   speechSynthesis.cancel();
-  // Read rupee amounts naturally and skip clause punctuation the voice would spell out.
-  const u = new SpeechSynthesisUtterance(text.replace(/₹/g, "rupees ").replace(/\s*\([^)]*\.(pdf|docx|xlsx|md|csv)[^)]*\)/gi, ""));
-  u.lang = "en-IN";
+  const clean = text.replace(/₹\s?([\d,]+)/g, (_, n) => n.replace(/,/g, "") + " rupees")
+                    .replace(/\(([^)]*\.(pdf|docx|xlsx|md|csv)[^)]*)\)/gi, "");
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = "en-IN"; u.rate = 1.02;
   speechSynthesis.speak(u);
 }
 
-async function ask() {
-  const question = $("q").value.trim();
-  if (!question) return;
-  const [id, role] = $("who").value.split("|");
-  $("status").textContent = "Thinking…";
-  $("ask").disabled = true;
+async function ask(text) {
+  const question = (text ?? $("q").value).trim();
+  if (!question || busy) return;
+  busy = true; $("send").disabled = true; $("q").value = ""; autosize();
+  addUser(question);
+  const b = botShell();
+  $("status").textContent = "";
+  const t0 = performance.now();
   try {
     const r = await fetch("/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, user: { id, role }, conversation_id: conversation }),
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, user: { id: current.id, role: current.role }, conversation_id: conversation }),
     });
+    if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
-    $("out").hidden = false;
-    $("answer").textContent = d.answer || "(no answer)";
-    $("answer").className = "answer" + (d.refused ? " refused" : "");
-    $("value").innerHTML = d.refused ? "<b>Declined</b>" : (d.value != null ? "<b>Value:</b> " : "");
-    if (!d.refused && d.value != null) $("value").append(String(d.value));
-    $("sources").replaceChildren(...(d.sources || []).map(s => { const li = document.createElement("li"); li.textContent = s; return li; }));
-    $("status").textContent = "";
+    fillBot(b, d, performance.now() - t0);
     speak(d.answer || "");
   } catch (e) {
-    $("status").textContent = "Could not reach the assistant: " + e;
+    b.replaceChildren(el("div", "text", "I couldn't reach the assistant just now. Please try again."), el("div", "hint", String(e)));
   } finally {
-    $("ask").disabled = false;
+    busy = false; $("send").disabled = !$("q").value.trim(); $("q").focus();
   }
 }
 
-$("ask").onclick = ask;
+function autosize() { const q = $("q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
+$("q").addEventListener("input", () => { autosize(); $("send").disabled = busy || !$("q").value.trim(); });
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
-$("stop").onclick = () => window.speechSynthesis && speechSynthesis.cancel();
+$("send").onclick = () => ask();
+$("newChat").onclick = reset;
 
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) {
-  $("mic").disabled = true;
-  $("mic").title = "Speech input needs Chrome or Edge";
+  $("mic").disabled = true; $("mic").title = "Voice input needs Chrome or Edge";
 } else {
-  const rec = new SR();
-  rec.interimResults = true;
-  rec.continuous = false;
+  const rec = new SR(); rec.interimResults = true; rec.continuous = false;
   let listening = false;
   rec.onresult = e => {
-    $("q").value = Array.from(e.results).map(r => r[0].transcript).join(" ");
+    $("q").value = Array.from(e.results).map(r => r[0].transcript).join(" "); autosize();
     if (e.results[e.results.length - 1].isFinal) ask();
   };
-  rec.onstart = () => { listening = true; $("mic").classList.add("listening"); $("mic").textContent = "● Listening…"; $("status").textContent = ""; };
-  rec.onend = () => { listening = false; $("mic").classList.remove("listening"); $("mic").textContent = "🎤 Speak"; };
-  rec.onerror = e => { $("status").textContent = "Microphone: " + e.error; };
+  rec.onstart = () => { listening = true; $("mic").classList.add("listening"); $("status").textContent = "Listening… speak your question"; };
+  rec.onend = () => { listening = false; $("mic").classList.remove("listening"); if ($("status").textContent.startsWith("Listening")) $("status").textContent = ""; };
+  rec.onerror = e => { $("status").textContent = e.error === "not-allowed" ? "Microphone permission was denied." : "Microphone: " + e.error; };
   $("mic").onclick = () => {
     if (listening) { rec.stop(); return; }
     if (window.speechSynthesis) speechSynthesis.cancel();
-    rec.lang = $("lang").value;
-    $("q").value = "";
-    rec.start();
+    rec.lang = $("lang").value; $("q").value = ""; rec.start();
   };
 }
+
+reset();
+// ?role=claims_manager&q=... opens the page as that role and asks the question (handy for demos and links).
+const params = new URLSearchParams(location.search);
+const pick = ROLES.find(r => r.role === params.get("role"));
+if (pick) { current = pick; reset(); }
+if (params.get("q")) ask(params.get("q"));
 </script>
 </body>
 </html>
