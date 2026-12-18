@@ -575,8 +575,17 @@ class Assistant:
         user = f"QUESTION ({role.replace('_', ' ')} asking): {q}\n" + (f"FACT: {fact_note}\n" if fact_note else "") + f"\nCONTEXT:\n{items}"
         out = chat_json(ANSWER_SYSTEM.format(today=fmt_date(self.today)), user)
         if not out:
-            top = ctx[0] if ctx else ("", "")
-            return resp(f"The model is unavailable right now. The most relevant passage is {top[0]}: {top[1][:400]}", None, [top[0]] if top[0] else [])
+            # No model answered: quote the best document passage (not a raw database record), cut at a sentence end.
+            docs = [(s, t) for s, t in ctx if not s.startswith("database:")]
+            lead = f"{fact_note} " if fact_note else ""
+            if not docs:
+                return resp(lead + "I can't give a full answer just now; please try again in a minute.", None, [])
+            src, text = docs[0]
+            text = re.sub(r"\s+", " ", text).strip()
+            cut = text[:420]
+            if len(text) > 420 and "." in cut[200:]:
+                cut = cut[:cut.rfind(".") + 1]
+            return resp(f"{lead}I can't give a full answer just now. The most relevant rule is {src}: \"{cut}\"", None, [src])
         srcs = []
         for s in out.get("sources") or []:
             try:
