@@ -1,4 +1,4 @@
-# LaneSure Claims Desk Assistant
+# RAGnarök-LaneSure Claims Desk Assistant
 
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
