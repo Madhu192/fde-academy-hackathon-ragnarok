@@ -59,7 +59,9 @@ def ask(req: Ask):
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True, "chunks": len(ASSISTANT.chunks)}
+    # Whether each provider key is set (true/false only, never the value), to diagnose a deploy without a key.
+    keys = {k: bool(os.environ.get(k)) for k in ("OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY")}
+    return {"ok": True, "chunks": len(ASSISTANT.chunks), "model_keys_set": keys}
 
 
 @app.get("/", response_class=HTMLResponse)
