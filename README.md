@@ -7,7 +7,7 @@ A claims-desk assistant for LaneSure's customers, claims executives and claims m
 | | |
 |---|---|
 | Live assistant | `POST https://fde-academy-hackathon-ragnarok-eta.vercel.app/ask` · chat and voice page: [https://fde-academy-hackathon-ragnarok-eta.vercel.app/](https://fde-academy-hackathon-ragnarok-eta.vercel.app/) · API test page: [https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs](https://fde-academy-hackathon-ragnarok-eta.vercel.app/docs) |
-| Video walkthrough | [link, 8 to 10 minutes] |
+| Video walkthrough | [Watch the walkthrough on Google Drive](https://drive.google.com/file/d/1AH1aGa6opEZBOKync1jY2GQI3EXNcY8n/view?usp=sharing) |
 | Team | Solo: Madhu ([@Madhu192](https://github.com/Madhu192)) |
 
 ## What it does
